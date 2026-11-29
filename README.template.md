@@ -18,10 +18,9 @@ A confirmed venue-less asset upload emits a `venue.asset.uploaded` event that th
 2. Loads the asset; skips when it is missing or already linked to a venue.
 3. Transitions the asset status `UPLOADED → PARSING`.
 4. Selects a `VenueExtractionStrategy` by content type and derives the venue.
-5. Inserts the venue, links the asset, and sets the status to `EXTRACTED`.
-6. When the strategy extracted text, inserts a linked `VenueTextContent` row and embeds it.
-7. Embeds the venue via `VenueEmbeddingService`.
-8. Publishes a `notification.iam.push` event to the uploader (`VENUE_IMPORT_EXTRACTED`, or `VENUE_IMPORT_FAILED` with the reason).
+5. Runs the `VenueProcessingFilter` chain (ordered by `@Order`): `MasterVenueMatchFilter` (10) → `GoogleSearchEnrichFilter` (15) → `VenuePersistFilter` (20) → `VenueEmbedFilter` → `TextContentPersistFilter`. `VenuePersistFilter` stamps `createdBy` from `asset.uploadedBy` and sets `visibility` to `PUBLIC` before the insert, so every worker-derived venue carries the same ownership fields as catalog-service-created ones.
+6. When the strategy extracted text, the `TextContentPersistFilter` inserts a linked `VenueTextContent` row and embeds it.
+7. Publishes a `notification.iam.push` event to the uploader (`VENUE_IMPORT_EXTRACTED`, or `VENUE_IMPORT_FAILED` with the reason).
 
 Any failure marks the asset `FAILED` with the exception message, publishes a failure notification, and rethrows as `IllegalStateException` so the listener's bounded retry applies and a poison message is dead-lettered instead of looping.
 
@@ -43,7 +42,7 @@ Embedding failures are logged and swallowed, so the venue is still written and s
 
 This service provides:
 
-- **Venue asset processing pipeline** — consumes `venue.asset.uploaded` events and derives a tenant venue from the uploaded document: download, text extraction, LLM classification, persistence, embedding, text-content capture, and an uploader notification
+- **Venue asset processing pipeline** — consumes `venue.asset.uploaded` events and derives a tenant venue from the uploaded document: download, text extraction, LLM classification, ownership stamping (`createdBy` from the uploader, `visibility` defaulting to `PUBLIC`), persistence, embedding, text-content capture, and an uploader notification
 - **Content-type extraction strategies** — routed by MIME type: PDF/Word/plain text and CSV/XLS/XLSX go through Apache Tika plus `DocumentClassifier`, while images and unknown types use a no-inference fallback that names the venue from the filename
 - **Ollama connectivity** — LLM client pre-wired to a local Ollama instance via `spring.ai.ollama.*` (base URL and models configurable per environment)
 - **Scheduled embedding backfill** — ShedLock-guarded jobs embed tenant venues and venue text-content rows whose `embedding` column is still `NULL`, iterating every `t_*` schema against the pgvector column
@@ -214,7 +213,7 @@ Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of 
 - **Ollama**: chat classification and embedding configured via `spring.ai.ollama.*` (`SPRING_AI_OLLAMA_BASE_URL`, `SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL`, `SPRING_AI_OLLAMA_EMBEDDING_MODEL`)
 - **Persistence**: MyBatis with XML mappers + PostgreSQL; the venue models and mappers come from the shared `com.iqkv:docintelligence-venue` artifact, so this service ships no mapper XML
 - **Object storage**: MinIO (S3-compatible) client bound to the shared private `catalog-assets` bucket — the worker downloads the objects the catalog service presigns
-- **Asset processing**: `VenueAssetUploadedListener` consumes `venue.asset.uploaded`, `VenueAssetProcessingService` drives the pipeline, and `VenueExtractionStrategyRouter` picks the extraction strategy by MIME type (rich document / tabular / no-inference)
+- **Asset processing**: `VenueAssetUploadedListener` consumes `venue.asset.uploaded`, `VenueAssetProcessingService` drives the pipeline, and `VenueExtractionStrategyRouter` picks the extraction strategy by MIME type (rich document / tabular / no-inference). `VenuePersistFilter` stamps `createdBy` (from `asset.uploadedBy`) and `visibility = PUBLIC` on every worker-derived venue before the insert, keeping ownership consistent with catalog-service-created venues.
 - **Scheduled backfill**: `VenueEmbeddingBackfillService` and `VenueTextContentEmbeddingBackfillService` embed tenant rows whose `embedding` is `NULL` on an interval (`iqkv.catalog.venue-embedding.backfill-interval-ms` / `iqkv.catalog.venue-text-content-embedding.backfill-interval-ms`, default 10 min), iterating every `t_*` schema; ShedLock against the shared `public.shedlock` table keeps each single-flight across replicas
 - **Messaging**: RabbitMQ connection, Jackson JSON message converter and bounded listener retry (3 attempts, exponential backoff) with dead-lettering to `docintelligence.catalog.processing.venue-asset.dlq`; `iqkv.messaging.rabbitmq.enabled` toggle — disabled in the base profile, enabled per environment
 - **Web**: Spring Web is present only to serve Actuator HTTP endpoints (management port 8081)
