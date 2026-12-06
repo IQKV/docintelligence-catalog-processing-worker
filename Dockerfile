@@ -9,16 +9,19 @@ WORKDIR /app
 
 # Copy Maven configuration for dependency caching
 COPY pom.xml .
+# Settings file copied from the workspace by the CI step before docker build.
+# Points all resolution at the Nexus public group mirror — no credentials needed for download.
+COPY maven-settings.xml .
 
 # Download dependencies in separate layer for better caching
-RUN mvn dependency:go-offline -B
+RUN mvn dependency:go-offline -B -s /app/maven-settings.xml
 
 # Copy source code
 COPY src src
 
 # Build the application and extract layers (Spring Boot 4.x jarmode)
 # Rename to application.jar first so the extracted application/ layer contains application.jar
-RUN mvn clean package -DskipTests -B && \
+RUN mvn clean package -DskipTests -B -s /app/maven-settings.xml && \
     cp target/$(ls target/*.jar | grep -v plain | xargs -n1 basename) target/application.jar && \
     java -Djarmode=tools -jar target/application.jar extract --layers --destination target/extracted
 
