@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Wires ShedLock to its JDBC provider backed by the {@code public.shedlock} table.
  *
  * <p>The table is created and owned by {@code docintelligence-catalog-service} (Liquibase migration
- * {@code db/changelog/system/20261013120000-create-shedlock-table.xml}); this worker owns no
+ * {@code db/changelog/system/20261013115316-create-shedlock-table.xml}); this worker owns no
  * migrations and simply reuses it, so at most one replica runs a scheduled job across the cluster.
  *
  * <p>{@code usingDbTime()} ensures lock expiry is evaluated using the database clock,
