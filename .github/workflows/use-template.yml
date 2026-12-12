@@ -24,7 +24,7 @@ jobs:
           mv README.template.md README.md
 
       - name: "Update commit"
-        uses: "stefanzweifel/git-auto-commit-action@v4"
+        uses: "stefanzweifel/git-auto-commit-action@v7"
         with:
           commit_message: "feat: create initial directory layout"
           commit_options: "--amend -a"
