@@ -31,10 +31,13 @@ class VenuePersistFilter implements VenueProcessingFilter {
 
   private final VenueMapper venueMapper;
   private final VenueAssetMapper assetMapper;
+  private final VenueMetadataHistoryRecorder metadataHistoryRecorder;
 
-  VenuePersistFilter(final VenueMapper venueMapper, final VenueAssetMapper assetMapper) {
+  VenuePersistFilter(final VenueMapper venueMapper, final VenueAssetMapper assetMapper,
+                     final VenueMetadataHistoryRecorder metadataHistoryRecorder) {
     this.venueMapper = venueMapper;
     this.assetMapper = assetMapper;
+    this.metadataHistoryRecorder = metadataHistoryRecorder;
   }
 
   @Override
@@ -45,6 +48,7 @@ class VenuePersistFilter implements VenueProcessingFilter {
     venue.setCreatedBy(ctx.asset().getUploadedBy());
     venue.setVisibility(Venue.VISIBILITY_PUBLIC);
     venueMapper.insert(venue);
+    metadataHistoryRecorder.recordImport(venue.getId(), venue.getMetadata(), venue.getCreatedBy());
     assetMapper.linkVenue(ctx.asset().getId(), venue.getId());
   }
 }
