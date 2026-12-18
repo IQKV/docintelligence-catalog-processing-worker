@@ -113,17 +113,6 @@
             "defaultValue": "MULTI_TENANT"
         },
         {
-            "name": "iqkv.tenancy.default-tenant-key",
-            "type": "java.lang.String",
-            "description": "NanoID key of the default tenant used in SINGLE_TENANT mode. Format: 8 characters using alphabet [a-z0-9]."
-        },
-        {
-            "name": "iqkv.tenancy.default-tenant-name",
-            "type": "java.lang.String",
-            "description": "Display name for the default tenant in SINGLE_TENANT mode.",
-            "defaultValue": "Acme Corp."
-        },
-        {
             "name": "iqkv.tenancy.schema-prefix",
             "type": "java.lang.String",
             "description": "PostgreSQL schema name prefix for tenant schemas resolved by MyBatisSchemaInterceptor.",

@@ -100,10 +100,6 @@ iqkv:
     # Must be the same value across all core services (IAM, Billing, CMS, etc.).
     rollout-mode: ${ROLLOUT_MODE:MULTI_TENANT}
   tenancy:
-    # Declared for platform consistency — tenant routing comes from foundation-tenancy
-    # (TenantContext + MyBatisSchemaInterceptor). Defaults match docintelligence-catalog-service.
-    default-tenant-key: platform
-    default-tenant-name: ${DEFAULT_TENANT_NAME:Acme Corp.}
     schema-prefix: t_
     default-schema: public
     provisioning-timeout: PT10M
