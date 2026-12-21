@@ -1,4 +1,10 @@
-# Document Intelligence Catalog Processing Worker 🚀
+> ## What is this template all about?
+>
+> A production-ready starter kit that comes with the routine checks already in place — CI build, commit-message and pull-request title validation, and automated dependency updates. It lets you start from working functionality rather than wiring the basics from scratch.
+
+---
+
+# Document Intelligence Catalog Processing Worker
 
 GitHub template for the iQ Key Value platform. Extends the standard `foundation-microservice-project-layout` with an event-driven companion worker backed by PostgreSQL, RabbitMQ, and Ollama.
 
@@ -226,7 +232,7 @@ Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of 
 
 ---
 
-## 🧩 Architecture
+## Architecture
 
 - **Ollama**: chat classification and embedding configured via `spring.ai.ollama.*` (`SPRING_AI_OLLAMA_BASE_URL`, `SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL`, `SPRING_AI_OLLAMA_EMBEDDING_MODEL`)
 - **Persistence**: MyBatis with XML mappers + PostgreSQL; the venue models and mappers come from the shared `com.iqkv:docintelligence-venue` artifact, so this service ships no mapper XML
