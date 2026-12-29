@@ -8,19 +8,19 @@
 
 GitHub template for the iQ Key Value platform. Extends the standard `foundation-microservice-project-layout` with an event-driven companion worker backed by PostgreSQL, RabbitMQ, and Ollama.
 
-## Service Role
+## What this service does
 
-This is the asynchronous half of the Document Intelligence catalog pair — the **companion worker** (asynchronous sibling service) to `docintelligence-catalog-service`, not a sidecar. It exposes no inbound HTTP API — every trigger arrives as a message.
+This worker is the automatic data-entry arm of the venue catalog. When a planner uploads a venue document — a brochure, a price sheet, a floor plan, a plain photo — the catalog service hands it over, and this service works out what the venue is and writes the catalog record for them. The uploader is told when it is done; nobody types the venue in by hand.
 
-1. **Consume** — `docintelligence-catalog-service` publishes a `venue.asset.uploaded` event when an asset upload is confirmed; this worker subscribes to it on `docintelligence.catalog.processing.venue-asset`.
-2. **Process** — the asset is downloaded from the shared MinIO bucket and run through a content-type extraction strategy, with Spring AI against Ollama classifying the extracted text.
-3. **Feed back** — the derived venue, its embedding and any extracted text are written to the shared catalog tables, and a push notification is published upstream so the uploader sees the result.
+**Reads whatever people actually upload** — PDFs, Word files and plain text are parsed with Apache Tika, spreadsheets are read for their structure as well as their text, and images or anything unrecognised fall back to naming the venue from the filename. Every upload produces something rather than failing.
 
-### Shared Infrastructure
+**Turns documents into structured venues** — the extracted text goes to a local Ollama model, which pulls out the venue name, its address and the metadata fields the catalog uses. The service then writes the venue, links the uploaded file to it, and stores any extracted prose as searchable text content.
 
-The worker deliberately shares the PostgreSQL schema and tables and the RabbitMQ broker with `docintelligence-catalog-service`. This is a conscious exception to the platform's self-contained-service rule, traded for simplicity and per-message performance inside a single product boundary. The catalog service owns the schema migrations; this worker only reads and writes the shared tables.
+**Keeps venues searchable** — every venue it derives is embedded as a vector so semantic search can find it, and a scheduled pass re-embeds anything that was missed the first time.
 
-What the two share is data, not a host: they run as separate deployables with independent lifecycles and scale on different axes (API traffic for the catalog, queue depth for the worker). That is what makes this a **companion service** rather than a sidecar.
+**Reports back** — the uploader is notified through the platform when a venue has been extracted, or told the reason when an upload could not be processed.
+
+**Runs beside the catalog, not inside it** — this is a companion worker to `docintelligence-catalog-service`: a separate deployable that shares the catalog database and RabbitMQ broker, scaling on queue depth while the catalog scales on API traffic. It owns no tables and ships no migrations — it only reads and writes the shared catalog tables. The two share data, not a host, which is what makes this a companion service rather than a sidecar.
 
 ## Venue Asset Processing
 

@@ -2,11 +2,19 @@
 
 An event-driven companion worker on the iQ Key Value platform, backed by PostgreSQL, RabbitMQ, and Ollama.
 
-## Service Role
+## What this service does
 
-The service is the **companion worker** (asynchronous sibling service) to the service that owns the control-plane API — not a sidecar. It exposes no inbound HTTP API — every trigger arrives as a message or a schedule tick. It consumes work from a queue, processes assets from a shared folder / S3, and publishes feedback events upstream so the producer can make progress. Reads and writes go through MyBatis.
+This worker is the asynchronous half of the catalog pair. A user uploads a venue document through the control-plane service, and this worker turns it into a catalog record — reading the file, working out what the venue is, and storing the result — so nobody has to enter the venue by hand. Every trigger arrives as a message, never as an inbound HTTP request, and every read and write goes through MyBatis.
 
-It is expected to share its PostgreSQL schema and RabbitMQ broker with the service that hands it work, rather than owning them outright — a deliberate exception to the platform's self-contained-service rule, traded for simplicity and per-message performance. What the two share is data, not a host: they run as separate deployables, with independent lifecycles and their own scaling axes.
+**Reads whatever people actually upload** — PDFs, Word files and plain text are parsed with Apache Tika, spreadsheets are read for their structure as well as their text, and images or anything unrecognised fall back to naming the venue from the filename. Every upload produces something rather than failing.
+
+**Turns documents into structured venues** — the extracted text goes to a local Ollama model, which pulls out the venue name, its address and the metadata fields the catalog uses. The worker then writes the venue, links the uploaded file to it, and stores any extracted prose as searchable text content.
+
+**Keeps venues searchable** — every venue it derives is embedded as a vector so semantic search can find it, and a scheduled pass re-embeds anything that was missed.
+
+**Reports back** — the uploader is notified through the platform when a venue has been extracted, or told the reason when an upload could not be processed.
+
+**Runs beside the control-plane service, not inside it** — a companion worker rather than a sidecar: a separate deployable that shares the PostgreSQL schema and RabbitMQ broker with the service that hands it work, scaling on queue depth while that service scales on API traffic. The two share data, not a host, so each keeps its own lifecycle.
 
 ## Venue Asset Processing
 
